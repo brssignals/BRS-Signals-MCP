@@ -281,12 +281,14 @@ mcp = _TieredFastMCP(
     "brs-signals",
     version=metadata.VERSION,
     lifespan=_lifespan,
-    instructions="₿RS Signals — pre-price, three-eye Bitcoin signals. "
-    "Three independent sensors read pre-price flows (mempool fee-curve shape, "
-    "funding velocity, whale flows) every 30s and reject almost everything. "
-    "Only when all three converge does a bullish/bearish/WAIT call come out, "
-    "with evidence attached. The gate-by-gate rejection funnel is public — so "
-    "you can audit the silence, not just the signals. "
+    instructions="₿RS Signals — live Bitcoin market-structure observatory. "
+    "Three independent sensors read the market every 30s (fee-curve shape, "
+    "funding velocity, whale flows, absence) and reject almost everything. "
+    "The gate-by-gate rejection funnel is public — audit the silence, not just "
+    "the readings. The directional posture is an observatory reading, not a "
+    "trade signal: it carries no measurable edge (an honest coin-toss record), "
+    "so treat it as context, never advice. This is the data layer behind the "
+    "ORE Signals daily plate. "
     "Start with brs_market_state (free) for regime, convergence, and health. "
     "Directional posture is payable per-call via x402: call brs_decision_context "
     "with no key, read error.payment from the PAYMENT_REQUIRED response, pay the "

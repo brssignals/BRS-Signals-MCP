@@ -77,9 +77,11 @@ DESCRIPTION_LONG = (
     "Three independent sensors read Bitcoin's market structure (mempool "
     "fee-curve shape, funding velocity, whale flows) every 30s and reject "
     "almost everything. The gate-by-gate rejection funnel is public — so you "
-    "can audit the silence, not just the readings. This is the science behind "
-    "the ORE Signals daily plate. Free tier, no card; pay-as-you-go at "
-    "$0.01/query via x402 (USDC on Solana or Base)."
+    "can audit the silence, not just the readings. The directional posture is "
+    "an observatory reading, not a trade signal: the public record shows no "
+    "measurable edge. This is the science behind the ORE Signals daily plate. "
+    "Free tier, no card; pay-as-you-go at $0.01/query via x402 (USDC on "
+    "Solana or Base)."
 )
 
 DESCRIPTION_SHORT = (

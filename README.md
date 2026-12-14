@@ -10,6 +10,12 @@ call with the evidence attached. The data can't be reconstructed from history.
 died at each gate, so your agent can audit the silence, not just the signals.
 MCP + REST + x402. Free tier, no card.
 
+**Honest framing:** the directional posture is an observatory reading, not a
+trade signal — the public record shows it carries no measurable edge (a
+coin-toss win rate). The value is the *truthful measurement*: what the system
+refuses to call, and why. BRS is the data layer behind the ORE Signals daily
+plate.
+
 ## Don't trust us — query us
 
 The full public track record is an endpoint, not a PDF. Point your agent at
