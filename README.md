@@ -8,13 +8,13 @@ pre-price data — fee curves, funding velocity, whale flows, absence — every
 call with the evidence attached. The data can't be reconstructed from history.
 **Provable silence:** the public rejection funnel shows exactly how many reads
 died at each gate, so your agent can audit the silence, not just the signals.
-MCP + REST + x402. Free tier, no card.
+MCP + REST + x402. Four free tools, no card; paid reads are $0.01 per query.
 
 **Honest framing:** the directional posture is an observatory reading, not a
 trade signal — the public record shows it carries no measurable edge (a
 coin-toss win rate). The value is the *truthful measurement*: what the system
-refuses to call, and why. BRS is the data layer behind the ORE Signals daily
-plate.
+refuses to call, and why. BRS is the instrument behind ORE·Signals, an ongoing
+artwork by Ore-Collective.
 
 ## Don't trust us — query us
 
@@ -34,7 +34,7 @@ the point: the honesty surface is open by design.
 ## Use it in 30 seconds — remote, no install
 
 The public endpoint is live at **`https://brs-signals.com/mcp`**
-(streamable-http · keyless free tier). Any MCP client can use it — no
+(streamable-http · free tools need no key). Any MCP client can use it — no
 package install, no local process.
 
 **Cursor** (MCP requires Cursor's paid Pro tier) — Settings → Features →
@@ -66,7 +66,7 @@ score?"*
 
 ```bash
 pip install brs-signals-mcp
-export BRS_API_KEY=va_yourkey_here   # get one at https://brs-signals.com
+export BRS_API_KEY=va_yourkey_here   # optional free caller-identity key
 brs-mcp                                # starts the MCP server (stdio)
 ```
 
@@ -102,16 +102,17 @@ When all three agree → conviction. When they disagree → silence.
 
 ## MCP Tools
 
-**7 tools.** Discovery is authorization-scoped: keyless callers see only the
-4 Free tools; a caller presenting a key sees all 7. No paid tool serves data
-keyless — the metered tool below surfaces its x402 payment challenge keyless,
-but never data.
+**7 tools.** All are discoverable without an API key. Four free reads need no
+payment. Three paid reads cost **$0.01 USDC per query** via standard x402;
+there is no subscription, no account tier, and no paid API key.
 
 > **New to this server?** Call `brs_market_state` (free) first — it shows the
 > current regime, three-eye convergence, and system health. Need the directional
-> posture one time? Call `brs_decision_context` with **no key**, read
-> `error.payment` from the `PAYMENT_REQUIRED` result, pay, and re-call with the
-> `tx_signature`.
+> posture one time? Call `brs_decision_context` with no proof, read the x402 v2
+> offer from `error.payment` in the `PAYMENT_REQUIRED` result, have an x402
+> client sign it, and re-call the same tool with `payment_signature` set to the
+> base64 PaymentPayload. The API verifies and settles before serving. The
+> legacy `tx_signature` path still works.
 
 ### Free — no key required
 
@@ -122,7 +123,7 @@ but never data.
 | `brs_rejection_funnel` | Per-gate cycle counts: why no signal came out |
 | `brs_system_status` | Component health + sample size behind every reading |
 
-### Paid — key or x402 required
+### Paid — $0.01 per query via standard x402
 
 | Tool | What it returns |
 |------|-----------------|
@@ -136,13 +137,13 @@ but never data.
 
 ## Pricing
 
-- **Free tier** — Regime + convergence + the public proof (5 req/min). No card.
-- **Per-call ($0.01/query)** — the full reading one query at a time via x402
-  (USDC on Solana or Base): hit `/api/v2/bias/per-call`, pay the 402, retry
-  with `?tx_signature=` + your free key. Pay-as-you-go, no cap.
-- **x402** — Agents with wallets pay per access in USDC; no signup, no human.
-
-Get your API key at [brs-signals.com](https://brs-signals.com).
+- **Free tools** — regime + convergence + the public proof (5 req/min). No key.
+- **Paid reads** — $0.01 USDC per query via standard x402 on Solana or Base.
+  No subscription and no account tier. All six former Pro endpoints cost the
+  same $0.01 per query.
+- A keyless paid call returns a fresh free identity key in the `X-API-Key`
+  response header. It is for caller identity/rate attribution only; it does not
+  unlock paid data. A free key is optional and never required.
 
 ## Links
 

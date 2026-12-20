@@ -4,30 +4,27 @@
 Exposes the BRS Signals API as MCP tools for AI agents.
 
 Canonical tool surface (7 tools):
-  brs_market_state        (Free)  → /api/v2/structure + /api/v2/confidence + /api/v1/system/health
-  brs_decision_context    (Pro)   → /api/v2/bias/per-call (x402 metered)
-  brs_history             (Pro)   → /api/v2/bias/history
-  brs_audit_track_record  (Free)  → /api/v2/signals/track-record (public proof — keyless)
-  brs_rejection_funnel    (Free)  → /api/v2/health/funnel
-  brs_system_status       (Free)  → /api/v1/system/health (incl. SLO) + /api/v2/system/counters
-  brs_raw_stream          (Pro)   → /api/v2/streams/{fees,funding,stablecoin,gamma}
+  brs_market_state        (free)  → /api/v2/structure + /api/v2/confidence + /api/v1/system/health
+  brs_decision_context    (paid, $0.01/query) → /api/v2/bias/per-call
+  brs_history             (paid, $0.01/query) → /api/v2/bias/history
+  brs_audit_track_record  (free)  → /api/v2/signals/track-record (public proof — keyless)
+  brs_rejection_funnel    (free)  → /api/v2/health/funnel
+  brs_system_status       (free)  → /api/v1/system/health (incl. SLO) + /api/v2/system/counters
+  brs_raw_stream          (paid, $0.01/query) → /api/v2/streams/{fees,funding,stablecoin,gamma}
 
-Auth model (BRS-013, audit §5.5):
-  - Per-client API key pass-through (Q58 Option C) is the metered identity
-    layer: the caller's own key is forwarded verbatim upstream.
-  - x402 challenges (carried as PAYMENT_REQUIRED by BRS-012) handle one-off
-    paid calls — no signup required for metered agent context.
-  - OAuth/scopes are reserved for persistent users long-term; a static shared
-    server key is NOT a paid-user identity and is rejected for public launch.
-
-Authorization-scoped discovery: keyless callers see the 4 Free tools PLUS the
-metered posture (brs_decision_context) so its schema and payment instructions
-are discoverable; a caller presenting a key sees the full 7-tool surface, and
-the upstream BRS API still enforces Pro (401/402) on call — no Pro tool SERVES
-DATA keyless. The metered tool (brs_decision_context) IS callable keyless by
-design: a keyless call reaches /api/v2/bias/per-call and returns the x402
-payment challenge in error.payment, which a caller pays and re-presents as
-tx_signature to unlock that single request (BRS-017, BRS-021 policy row 1).
+Billing model (Pro tier retired 2026-12-20):
+  - All 7 tools are discoverable by every caller. The 4 free tools need no
+    API key. The 3 paid tools are $0.01 per query via x402 — no signup, no
+    account tier, no subscription.
+  - A paid tool with no payment returns a PAYMENT_REQUIRED envelope whose
+    error.payment carries the full x402 v2 challenge. Sign that offer with a
+    standard x402 client and retry the tool with the base64 PaymentPayload in
+    its payment_signature argument (forwarded as the PAYMENT-SIGNATURE HTTP
+    header). The API verifies and settles before serving the reading.
+  - legacy API keys and the legacy tx_signature query proof still work where
+    the API accepts them, but they do not change tier or price. A static
+    shared server key is NOT a paid-user identity and is rejected for public
+    launch.
 
 Telemetry (BRS-018): every tool call emits one append-only, non-PII event
 (tool, tier, outcome, error_code, duration_ms, client fingerprint) to
@@ -130,43 +127,18 @@ async def _lifespan(app: MCPServer) -> AsyncIterator[None]:
         _client = None
 
 
-# ── Authorization-scoped tool discovery (BRS-013) ──────────────────
-# Auth model decision (audit §5.5): per-client API key pass-through is the
-# metered identity layer; x402 (carried by BRS-012) covers one-off paid calls;
-# OAuth/scopes are reserved for persistent users long-term. A static shared
-# server key is NOT a paid-user identity (Q58: rejected for public launch).
-#
-# Discovery reflects the caller's tier: keyless callers see the Free tools PLUS
-# the metered posture (discoverable schema + payment instructions); a caller
-# presenting a key sees the full surface, and the upstream BRS API still
-# enforces Pro (401/402) on call — no Pro tool SERVES DATA keyless.
-_FREE_TIER_META: dict[str, str] = {"tier": "free"}
-_PRO_TIER_META: dict[str, str] = {"tier": "pro"}
-# The metered posture stays visible to keyless callers BY DESIGN: discovery must
-# advertise it (schema + payment instructions) so an agent can find and pay it
-# without already knowing the name (BRS-021c keyless-discoverability gap).
-_METERED_TOOL: str = "brs_decision_context"
-
-
-def _has_key() -> bool:
-    """True when the caller presents a key (Q58 per-client pass-through) or the
-    server env key is set (self-host stdio). Mirrors _headers() precedence."""
-    return bool(_client_key.get() or API_KEY)
+# ── Billing labels for tool discovery ─────────────────────────────
+# BRS-013's keyed-vs-keyless discovery split was removed with the Pro tier on
+# 2026-12-20. Every caller now sees all 7 tools: 4 free reads and 3 paid
+# per-query calls ($0.01/query via x402). The labels are informative metadata;
+# the upstream API is the enforcement point.
+_FREE_TOOL_META: dict[str, str] = {"tier": "free"}
+_PAID_TOOL_META: dict[str, str] = {"tier": "paid"}
 
 
 class _TieredFastMCP(MCPServer):
-    """MCPServer with authorization-scoped discovery (BRS-013) + telemetry (BRS-018)."""
-
-    async def list_tools(self) -> list[MCPTool]:
-        tools = await super().list_tools()
-        if _has_key():
-            return tools
-        # Keyless discovery shows the 4 Free tools PLUS the metered posture so
-        # its schema and payment instructions are discoverable (BRS-021c).
-        return [
-            t for t in tools
-            if (t.meta or {}).get("tier") != "pro" or t.name == _METERED_TOOL
-        ]
+    """MCPServer with telemetry (BRS-018); the historical name is retained for
+    compatibility. Discovery is flat: all 7 tools are listed to every caller."""
 
     @staticmethod
     def _outcome_of(result: Any) -> tuple[str, Optional[str]]:
@@ -251,7 +223,7 @@ class _TieredFastMCP(MCPServer):
         """
         from mcp_brs import telemetry
 
-        tier = "pro" if _has_key() else "free"
+        tier = "paid" if name in metadata.PAID_TOOLS else "free"
         started = time.monotonic()
         try:
             result = await super().call_tool(name, arguments, context)
@@ -289,10 +261,11 @@ mcp = _TieredFastMCP(
     "trade signal: it carries no measurable edge (an honest coin-toss record), "
     "so treat it as context, never advice. It is the instrument behind "
     "ORE·Signals, an ongoing artwork by Ore-Collective. "
-    "Start with brs_market_state (free) for regime, convergence, and health. "
-    "Directional posture is payable per-call via x402: call brs_decision_context "
-    "with no key, read error.payment from the PAYMENT_REQUIRED response, pay the "
-    "challenge, then re-call with the tx_signature to receive the posture.",
+    "Free tools need no API key: start with brs_market_state for regime, "
+    "convergence and health. For a paid reading, call brs_decision_context, "
+    "brs_history or brs_raw_stream without payment, read error.payment in the "
+    "PAYMENT_REQUIRED result, sign that x402 v2 challenge with a standard x402 "
+    "client, and re-call with the base64 PaymentPayload in payment_signature.",
 )
 
 # ── Shared HTTP Client ─────────────────────────────────────────────
@@ -307,17 +280,26 @@ def _headers() -> dict:
     return h
 
 
-async def _get(endpoint: str, timeout: float = _HTTP_TIMEOUT) -> dict:
+async def _get(
+    endpoint: str,
+    timeout: float = _HTTP_TIMEOUT,
+    payment_signature: str = "",
+) -> dict:
     """Call the BRS Signals API via the pooled client. Returns dict (data or
     error info). Retries transient failures (429/5xx, timeouts, connect errors)
-    with exponential backoff; 401/402 are terminal and returned immediately."""
+    with exponential backoff; 401/402 are terminal and returned immediately.
+    A paid tool passes its ``payment_signature`` argument here; it is forwarded
+    verbatim as the x402 v2 PAYMENT-SIGNATURE HTTP header (never logged)."""
     url = f"{BASE_URL}{endpoint}"
     client = await _get_client()
     last: dict[str, Any] | None = None
+    request_headers = _headers()
+    if payment_signature:
+        request_headers["PAYMENT-SIGNATURE"] = payment_signature.strip()
 
     for attempt in range(_MAX_RETRIES + 1):
         try:
-            r = await client.get(url, headers=_headers(), timeout=timeout)
+            r = await client.get(url, headers=request_headers, timeout=timeout)
         except httpx.TimeoutException:
             last = {
                 "code": "UPSTREAM_TIMEOUT",
@@ -340,8 +322,8 @@ async def _get(endpoint: str, timeout: float = _HTTP_TIMEOUT) -> dict:
                     "code": "AUTH_REQUIRED",
                     "error": "Invalid or missing API key",
                     "how_to_fix": (
-                        "Set BRS_API_KEY environment variable, "
-                        "or get a free key at https://brs-signals.com"
+                        "Free tools need no API key — remove the invalid "
+                        "X-API-Key. Paid tools need a valid payment_signature."
                     ),
                 }
             if r.status_code == 402:
@@ -356,17 +338,17 @@ async def _get(endpoint: str, timeout: float = _HTTP_TIMEOUT) -> dict:
                     "code": "PAYMENT_REQUIRED",
                     "error": "Payment required (x402)",
                     "how_to_fix": (
-                        "Pay the x402 challenge or upgrade at "
-                        "https://brs-signals.com/signup"
+                        "Sign error.payment with a standard x402 client, then "
+                        "re-call this tool with payment_signature set to the "
+                        "base64 PaymentPayload (the PAYMENT-SIGNATURE header)."
                     ),
                     "payment": challenge,
-                    "free_tier": "Get a free API key for regime data (5 req/min)",
                 }
             if r.status_code == 429:
                 last = {
                     "code": "RATE_LIMITED",
                     "error": "Rate limit exceeded",
-                    "how_to_fix": "Wait 60 seconds or upgrade to Pro/Max tier",
+                    "how_to_fix": "Wait 60 seconds and try again",
                     "retry_after_seconds": 60,
                 }
             elif r.status_code in _RETRYABLE_STATUSES:
@@ -765,7 +747,7 @@ def _envelope(payload: dict[str, Any], tier: str = "free",
 # Tools — canonical 7-tool surface (audit §4.1)
 # ═══════════════════════════════════════════════════════════════════
 
-@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_FREE_TIER_META)
+@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_FREE_TOOL_META)
 async def brs_market_state() -> ResultEnvelope:
     """Canonical current market posture. Call this FIRST.
 
@@ -808,13 +790,14 @@ async def brs_market_state() -> ResultEnvelope:
     )
 
 
-@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_PRO_TIER_META)
+@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_PAID_TOOL_META)
 async def brs_decision_context(
     tx_signature: str = "",
     chain: str = "solana",
     ref: str = "",
+    payment_signature: str = "",
 ) -> ResultEnvelope:
-    """Directional market context with evidence and caveats (Pro tier).
+    """Directional market context with evidence and caveats (paid per query: $0.01 via x402).
 
     Returns the current posture (bullish / bearish / WAIT) with the regime
     and zone it was read in, the reason, confidence, btc_price and timestamp.
@@ -824,24 +807,28 @@ async def brs_decision_context(
     against that distribution, not 1.0. Suppressed reads are shown
     (suppressed=true), never hidden.
 
-    Payment (BRS-017): this is the metered Pro posture and is payable per-call
-    via x402. Call it with no tx_signature first — if the result is
-    status='error' with error.code='PAYMENT_REQUIRED', inspect error.payment:
-    that carries the exact amount, currency, asset, networks, recipient, expiry
-    and request_digest needed to build the settlement. Pay on an advertised
-    rail, then re-call with the tx_signature (and matching chain/ref) to get
-    the metered result. Retries are idempotent — the same tx_signature is
-    never charged twice. A Pro key (BRS_API_KEY or a per-client key) skips
-    payment entirely. Spend caps: max 3 re-calls per request; enforce your own
-    max-per-call/max-per-day policy against error.payment before paying.
+    Payment: call it without proof first. A status='error' with
+    error.code='PAYMENT_REQUIRED' carries error.payment — the x402 v2 offer
+    with amount, asset, networks, recipient, expiry and request_digest. Sign
+    it with a standard x402 client and re-call with payment_signature set to
+    the base64 PaymentPayload (the PAYMENT-SIGNATURE header). The API verifies
+    and settles before serving. The legacy tx_signature + chain/ref retry
+    still works. There is no account tier or subscription. Spend caps:
+    enforce your own max-per-call/max-per-day policy against error.payment
+    before paying; retries are idempotent.
 
     Args:
         tx_signature: The signed x402 settlement tx from a prior payment. Empty
             on first call (you will receive the challenge instead).
         chain: Rail you paid on — "solana" or "base". Default "solana".
         ref: Optional attribution tag carried through to the payment ledger.
+        payment_signature: Standard x402 v2 PaymentPayload (base64 JSON) from
+            a client that signed the 402 offer. Forwarded as PAYMENT-SIGNATURE.
     """
-    payload = await _get(_per_call_endpoint(tx_signature, chain, ref))
+    payload = await _get(
+        _per_call_endpoint(tx_signature, chain, ref),
+        payment_signature=payment_signature,
+    )
     # Abstention vs inability (BRS-021d): "no decisions yet" is INSUFFICIENT
     # DATA (status "unavailable"), not a computed WAIT — so an agent can tell
     # "edge not evaluated" apart from "evaluated, no edge".
@@ -850,28 +837,40 @@ async def brs_decision_context(
         and not payload.get("error")
         and payload.get("reason") == "no decisions yet"
     )
-    return _envelope(payload, tier="pro", unavailable=unavailable)
+    return _envelope(payload, tier="paid", unavailable=unavailable)
 
 
-@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_PRO_TIER_META)
-async def brs_history(limit: int = Field(default=20, ge=1, le=200)) -> ResultEnvelope:
-    """Recent calls and what Bitcoin did next (Pro tier).
+@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_PAID_TOOL_META)
+async def brs_history(
+    limit: int = Field(default=20, ge=1, le=200),
+    payment_signature: str = "",
+) -> ResultEnvelope:
+    """Recent calls and what Bitcoin did next (paid per query: $0.01 via x402).
 
     Each record carries timestamp, side, confidence, regime, zone, reason,
     plus resolved outcomes where available (+4h/+24h returns, worst
     drawdown). Outcomes are fixed once written and never re-scored. Use this
     to verify rather than trust.
 
+    Payment: call without proof first; error.payment gives the x402 v2 offer.
+    Sign it with a standard x402 client and re-call with payment_signature set
+    to the base64 PaymentPayload. No account tier or subscription.
+
     Args:
         limit: Number of recent calls to return (1–200, default 20).
+        payment_signature: Standard x402 v2 PaymentPayload (base64 JSON) from
+            a client that signed the 402 offer. Forwarded as PAYMENT-SIGNATURE.
     """
     return _envelope(
-        await _get(f"/api/v2/bias/history?limit={limit}"),
-        tier="pro",
+        await _get(
+            f"/api/v2/bias/history?limit={limit}",
+            payment_signature=payment_signature,
+        ),
+        tier="paid",
     )
 
 
-@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_FREE_TIER_META)
+@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_FREE_TOOL_META)
 async def brs_audit_track_record(
     limit: int = Field(default=100, ge=1, le=500),
 ) -> ResultEnvelope:
@@ -898,7 +897,7 @@ async def brs_audit_track_record(
     return _envelope(data)
 
 
-@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_FREE_TIER_META)
+@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_FREE_TOOL_META)
 async def brs_rejection_funnel(
     day: str = "",
     days: int = Field(default=0, ge=0, le=365),
@@ -929,7 +928,7 @@ async def brs_rejection_funnel(
     return _envelope(await _get(f"/api/v2/health/funnel{params}"))
 
 
-@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_FREE_TIER_META)
+@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_FREE_TOOL_META)
 async def brs_system_status() -> ResultEnvelope:
     """Instrument health, SLO standing, and the sample size behind every
     reading (free).
@@ -1003,11 +1002,12 @@ async def brs_system_status() -> ResultEnvelope:
     return _envelope({"health": health, "counters": counters, "slo": slo})
 
 
-@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_PRO_TIER_META)
+@mcp.tool(structured_output=True, annotations=_READ_ANNOTATIONS, meta=_PAID_TOOL_META)
 async def brs_raw_stream(
     stream: Literal["fees", "funding", "stablecoin", "gamma"] = "fees",
+    payment_signature: str = "",
 ) -> ResultEnvelope:
-    """Raw pre-price stream for agents doing explicit decomposition (Pro).
+    """Raw pre-price stream for agents doing explicit decomposition (paid per query: $0.01 via x402).
 
     Selects one raw data stream by name:
       - fees:       mempool fee-curve shape (X-Ray's raw read)
@@ -1016,12 +1016,23 @@ async def brs_raw_stream(
       - gamma:      dealer gamma exposure and flip level
 
     These are the ingredients behind the reads, not standalone trade signals.
-    Some streams require a Pro API key. Free alternative: brs_market_state.
+    Payment: call without proof first; error.payment gives the x402 v2 offer.
+    Sign it with a standard x402 client and re-call with payment_signature set
+    to the base64 PaymentPayload. No account tier or subscription. Free
+    alternative: brs_market_state.
 
     Args:
         stream: One of "fees", "funding", "stablecoin", "gamma" (default "fees").
+        payment_signature: Standard x402 v2 PaymentPayload (base64 JSON) from
+            a client that signed the 402 offer. Forwarded as PAYMENT-SIGNATURE.
     """
-    return _envelope(await _get(f"/api/v2/streams/{stream}"), tier="pro")
+    return _envelope(
+        await _get(
+            f"/api/v2/streams/{stream}",
+            payment_signature=payment_signature,
+        ),
+        tier="paid",
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════

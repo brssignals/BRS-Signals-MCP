@@ -62,7 +62,7 @@ pip install -e ".[mcp]"
 # stdio transport (Claude Desktop, Cursor, Continue)
 python -m mcp_brs
 
-# With API key (unlocks the full 7-tool surface)
+# With a free API key (optional caller identity — all 7 tools are discoverable without one)
 BRS_API_KEY=va_yourkey_here python -m mcp_brs
 
 # Or via the installed script entry point:
@@ -74,7 +74,7 @@ streamable-http endpoint `https://brs-signals.com/mcp` (see below).
 
 ### 3. Configure Your MCP Client
 
-**Remote (streamable-http) — zero install, keyless free tier:**
+**Remote (streamable-http) — zero install; free tools need no key, paid tools use x402 per query:**
 
 ```json
 {
@@ -112,15 +112,19 @@ Continue → `~/.continue/config.json`
 
 ## Tools Reference
 
-Discovery is **authorization-scoped** (BRS-013): keyless callers see only the
-4 Free tools; a caller presenting a key sees all 7. The upstream API still
-enforces Pro on call — no Pro tool serves data keyless.
+Discovery is **flat** (the authorization-scoped list was removed with the Pro
+tier on 2026-12-20): every caller sees all 7 tools. Four are free and need no
+key; three are paid at **$0.01 per query via standard x402**. The upstream API
+is the enforcement point — no paid tool serves data without a successful
+$0.01 payment. There are no subscriptions, account tiers, or paid API keys.
 
 > **Find the paid tool:** `brs_market_state` (free) shows regime, convergence,
-> and health first. Directional posture is payable **per-call via x402** — call
-> `brs_decision_context` with **no key**, read `error.payment` from the
-> `PAYMENT_REQUIRED` result, pay the challenge, then re-call with the
-> `tx_signature` to receive the posture. No signup required (BRS-017/BRS-021).
+> and health first. For a paid read, call the tool with no proof and read the
+> full x402 v2 offer from `error.payment` in the `PAYMENT_REQUIRED` result. Have
+> a standard x402 client sign it, then re-call the same tool with
+> `payment_signature` set to the base64 PaymentPayload (the `PAYMENT-SIGNATURE`
+> header). The API verifies and settles before serving. The legacy
+> `tx_signature` retry still works. No signup required.
 
 ### Free — no key required
 
@@ -219,7 +223,7 @@ carry no observation instant and report request-time `as_of` with
 
 **Use when:** Verifying the API is operational before relying on its readings.
 
-### Pro — key or x402 required
+### Paid — $0.01 per query via x402
 
 #### `brs_decision_context`
 **Directional posture (bullish / bearish / WAIT) with evidence and caveats.**
@@ -237,19 +241,23 @@ carry no observation instant and report request-time `as_of` with
 > **WAIT means NO EDGE.** This is context, not an instruction to trade.
 > Suppressed reads are shown (`suppressed=true`), never hidden.
 
-**Payment (x402, per-call).** This is the metered Pro posture. Parameters:
-`tx_signature` (empty on first call), `chain` (`solana` | `base`), `ref`
-(attribution). A Pro key skips payment entirely.
+**Payment (x402, $0.01 per query).** There is no Pro key and no subscription.
+Parameters: `payment_signature` (base64 x402 v2 PaymentPayload; empty on the
+first call), plus the legacy `tx_signature`, `chain` and `ref` fields for
+`/api/v2/bias/per-call` retries.
 
-1. Call with no `tx_signature`. If `status=error` and
-   `error.code=PAYMENT_REQUIRED`, read `error.payment`: it carries the exact
-   `amount`, `currency`, `asset`, `networks`, `recipient`, `resource`, `scheme`,
-   `max_timeout_seconds`, and `request_digest` you need to build the payment.
-2. Pay on an advertised rail (Solana or Base), then re-call with the
-   `tx_signature` (and matching `chain`/`ref`) to get the metered result.
-3. Retries are idempotent — the same `tx_signature` is never charged twice.
+1. Call with no proof. If `status=error` and
+   `error.code=PAYMENT_REQUIRED`, read `error.payment`: the full x402 v2 402
+   body with `accepts[]`, `resource` and the $0.01 USDC terms on Solana or Base.
+2. Sign that offer with a standard x402 client and re-call the same tool with
+   `payment_signature` set to the base64 PaymentPayload. The API verifies and
+   settles through a facilitator, records the query, and returns the data.
+3. A keyless paid call also mints a free caller-identity key, returned in the
+   `X-API-Key` response header. It is for rate attribution only; it does not
+   unlock paid data.
+4. Retries are idempotent — the same settlement is never charged twice.
    Enforce your own max-per-call / max-per-day policy against `error.payment`
-   before paying (spend cap: 3 re-calls per request).
+   before paying.
 
 **Use when:** You need the directional posture. Free alternative:
 `brs_market_state`.
@@ -275,7 +283,7 @@ Outcomes are fixed once written and never re-scored. Parameter: `limit`
 | `gamma` | Dealer gamma exposure and flip level |
 
 These are the ingredients behind the reads, not standalone trade signals.
-Some streams require a Pro API key.
+All four streams use the same $0.01 paid-query path; there is no Pro key.
 
 **Use when:** You want to decompose the signal into its raw inputs.
 
@@ -285,7 +293,7 @@ Some streams require a Pro API key.
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `BRS_API_KEY` | No | — | Your API key (Pro tier). Free tier works without one. |
+| `BRS_API_KEY` | No | — | Optional free caller-identity API key. Does not unlock paid data; paid tools always charge via x402. |
 | `BRS_API_URL` | No | `https://brs-signals.com` | Override API base URL (for self-hosted instances). NOTE: `api.brs-signals.com` has no DNS record (verified Aug 15) — do not use it. |
 | `BRS_MCP_TELEMETRY` | No | `1` | Set `0` to opt out of the anonymous usage feed (BRS-018). |
 | `BRS_MCP_TELEMETRY_FILE` | No | `data/telemetry/mcp_events.jsonl` | Where the append-only usage feed is written. |
@@ -301,22 +309,23 @@ identified. Set `BRS_MCP_TELEMETRY=0` to disable it.
 
 ---
 
-## Tiers & Rate Limits
+## Pricing & rate limits
 
-| Tier | Price | Rate Limit | Key Required |
-|------|-------|-----------|-------------|
-| **Free** | $0 | 5 req/min | No |
-| **Per-call** | $0.01 / query | pay-as-you-go | Free key + `?tx_signature=` |
+| Access | Price | Rate limit | Key required |
+|--------|-------|------------|--------------|
+| **Free tools** | $0 | 5 req/min | No |
+| **Paid reads** | $0.01 / query | per query | No — x402 payment signature |
 
-**Free tier** shows outputs only — convergence score, regime classification,
-track record, rejection funnel, system status. No raw collector data (fee
-curves, funding, stablecoins hidden). Rate: 5 req/min.
+Free tools show convergence score, regime classification, track record,
+rejection funnel and system status — no raw collector data. Rate: 5 req/min.
 
-**Per-call** — the full reading one query at a time: `GET /api/v2/bias/per-call`
-returns a 402 with an exact $0.01 USDC settlement (Solana or Base); pay it,
-retry with `?tx_signature=` + your free key. Pay-as-you-go, no cap.
-
-Get a key at [https://brs-signals.com](https://brs-signals.com).
+Every paid data route (the six former Pro REST routes and the three paid MCP
+tools) costs exactly **$0.01 USDC per query** on Solana or Base. Call the route
+or tool without proof; the 402 / `PAYMENT_REQUIRED` result carries the x402 v2
+offer. Sign it with a standard x402 client and retry with `PAYMENT-SIGNATURE`
+(the MCP tool's `payment_signature` argument). There is no subscription, no
+account tier, and no 30-day entitlement. The legacy `?tx_signature=` retry
+remains on `GET /api/v2/bias/per-call`. No signup is needed.
 
 ---
 
@@ -338,7 +347,7 @@ Get a key at [https://brs-signals.com](https://brs-signals.com).
 │  │  ├─ brs_audit_track_record                      │ │
 │  │  ├─ brs_rejection_funnel                        │ │
 │  │  └─ brs_system_status                           │ │
-│  │  Pro (keyed / x402):                            │ │
+│  │  Paid ($0.01/query via x402):                    │ │
 │  │  ├─ brs_decision_context                        │ │
 │  │  ├─ brs_history                                 │ │
 │  │  └─ brs_raw_stream                              │ │
@@ -450,17 +459,17 @@ print(call("tools/call", {"name": "brs_market_state", "arguments": {}}).text[:20
 print(call("tools/call", {"name": "brs_decision_context", "arguments": {}}).text[:200])  # EXPECT 402 x402
 ```
 
-Expected: `brs_market_state` → real data (keyless free tier);
+Expected: `brs_market_state` → real data (free tool, no key);
 `brs_decision_context` → the 402 x402 message (the gate works through the MCP).
 Anything else = upstream misconfigured.
 
 ---
 
-## Per-client key pass-through (Q58 Option C)
+## Per-client key pass-through (optional caller identity)
 
-Clients may send their **own** `BRS_API_KEY` on the MCP HTTP requests to
-unlock their own tier per-request (Pro tools, per-key rate attribution).
-The server never holds the key and never logs it.
+Clients may send their **own free** `BRS_API_KEY` on the MCP HTTP requests for
+caller identity and per-key rate attribution. The server never holds the key
+and never logs it. A key does not unlock paid data.
 
 ```
 # send on every streamable-http request (initialize + each tools/call):
@@ -470,10 +479,12 @@ headers = {
 }
 ```
 
-- No key → free tier (only the 4 Free tools are visible; Pro tools return the
-  402 x402 message).
-- Valid key → the caller's own tier (Pro data), attributed to their key.
+- No key → four free tools work; all 7 tools are visible; paid tools return the
+  402 x402 `PAYMENT_REQUIRED` result.
+- Valid free key → same pricing; free calls are attributed to that key.
 - Invalid key → upstream 401 `Invalid or missing API key`.
+- Paid tools → always require a valid `payment_signature`; no API key is needed
+  for a paid call.
 
 ---
 

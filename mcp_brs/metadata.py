@@ -37,7 +37,7 @@ MCP_ENDPOINT_URL = "https://brs-signals.com/mcp"
 MCPB_ENTRY_POINT = "server/server.py"
 MCPB_ARGS = ["${__dirname}/server/server.py"]
 
-# ── Tiers & pricing (single tier matrix) ────────────────────────────
+# ── Pricing (free reads + per-query paid calls; no account tier) ─────
 FREE_RATE_LIMIT_PER_MIN = 5
 PER_CALL_USD = 0.01
 
@@ -46,24 +46,24 @@ NETWORKS = ["Solana", "Base"]
 ASSET = "USDC"
 
 # ── Refund policy (single statement) ────────────────────────────────
-REFUND_POLICY = "Payments are non-refundable. Cancelling stops future billing."
+REFUND_POLICY = "Payments are non-refundable. There is no subscription to cancel."
 
-# ── Canonical tool surface (BRS-007 / BRS-013 tiers) ────────────────
+# ── Canonical tool surface (free reads vs paid per-query calls) ─────
 FREE_TOOLS = [
     "brs_market_state",
     "brs_audit_track_record",
     "brs_rejection_funnel",
     "brs_system_status",
 ]
-PRO_TOOLS = [
+PAID_TOOLS = [
     "brs_decision_context",
     "brs_history",
     "brs_raw_stream",
 ]
 
-# tool name -> tier, for programmatic lookups
+# tool name -> billing label, for programmatic lookups
 TIERS = {t: "free" for t in FREE_TOOLS}
-TIERS.update({t: "pro" for t in PRO_TOOLS})
+TIERS.update({t: "paid" for t in PAID_TOOLS})
 
 # ── Copy (single description / pricing / instructions) ──────────────
 DESCRIPTION_LONG = (
