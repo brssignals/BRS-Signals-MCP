@@ -18,7 +18,7 @@ the registry surfaces to match.
 
 # ── Identity ────────────────────────────────────────────────────────
 NAME = "brs-signals-mcp"
-DISPLAY_NAME = "₿RS Signals — Pre-Price Three-Eye Bitcoin Signals"
+DISPLAY_NAME = "₿RS Signals — the instrument behind ORE·Signals"
 REGISTRY_NAME = "io.github.brssignals/brs-signals-mcp"
 VERSION = "0.1.4"
 WEBSITE = "https://brs-signals.com"
@@ -79,7 +79,8 @@ DESCRIPTION_LONG = (
     "almost everything. The gate-by-gate rejection funnel is public — so you "
     "can audit the silence, not just the readings. The directional posture is "
     "an observatory reading, not a trade signal: the public record shows no "
-    "measurable edge. This is the science behind the ORE Signals daily plate. "
+    "measurable edge. It is the instrument behind ORE·Signals, an ongoing "
+    "artwork by Ber. "
     "Free tier, no card; pay-as-you-go at $0.01/query via x402 (USDC on "
     "Solana or Base)."
 )
@@ -87,7 +88,7 @@ DESCRIPTION_LONG = (
 DESCRIPTION_SHORT = (
     "Live Bitcoin market-structure readings for agents: three independent "
     "sensors read the market every 30s and reject almost everything — the "
-    "science behind the ORE Signals daily plate. The public rejection funnel "
+    "instrument behind ORE·Signals, an ongoing artwork by Ber. The public rejection funnel "
     "lets your agent audit the silence. MCP + REST + x402. Free tier, no card."
 )
 
