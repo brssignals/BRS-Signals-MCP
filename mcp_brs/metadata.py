@@ -37,16 +37,9 @@ MCP_ENDPOINT_URL = "https://brs-signals.com/mcp"
 MCPB_ENTRY_POINT = "server/server.py"
 MCPB_ARGS = ["${__dirname}/server/server.py"]
 
-# ── Signup URLs (per-surface referral tags are intentional) ─────────
-SIGNUP_URL_OFFICIAL = "https://brs-signals.com/signup?ref=official"
-SIGNUP_URL_MCPB = "https://brs-signals.com/signup?ref=mcpb"
-
 # ── Tiers & pricing (single tier matrix) ────────────────────────────
 FREE_RATE_LIMIT_PER_MIN = 5
-PRO_RATE_LIMIT_PER_MIN = 60
-PRO_PRICE_USDC_PER_MONTH = 50.0
 PER_CALL_USD = 0.01
-SPEND_CAP_USD_30D = 50.0
 
 # ── Networks (single network statement) ─────────────────────────────
 NETWORKS = ["Solana", "Base"]
@@ -81,25 +74,27 @@ DESCRIPTION_LONG = (
     "an observatory reading, not a trade signal: the public record shows no "
     "measurable edge. It is the instrument behind ORE·Signals, an ongoing "
     "artwork by Ore-Collective. "
-    "Free tier, no card; pay-as-you-go at $0.01/query via x402 (USDC on "
-    "Solana or Base)."
+    "Free endpoints, no API key; $0.01 per query via x402 (USDC on Solana or "
+    "Base). No subscription or account tier."
 )
 
 DESCRIPTION_SHORT = (
     "Live Bitcoin market-structure readings for agents: three independent "
     "sensors read the market every 30s and reject almost everything — the "
     "instrument behind ORE·Signals, an ongoing artwork by Ore-Collective. The public rejection funnel "
-    "lets your agent audit the silence. MCP + REST + x402. Free tier, no card."
+    "lets your agent audit the silence. MCP + REST + x402. Free endpoints, no "
+    "key; paid queries $0.01 each."
 )
 
 PRICING_STRING = (
-    "Free tier, no card. $0.01 per query via x402 (USDC, Solana or Base) — "
+    "Free endpoints, no key. $0.01 per query via x402 (USDC, Solana or Base) — "
     "uncapped pay-as-you-go."
 )
 
 AUTH_INSTRUCTIONS = (
-    f"Get your free API key at {SIGNUP_URL_OFFICIAL}. "
-    "Set the BRS_API_KEY environment variable."
+    "Free endpoints need no API key or signup. Paid endpoints are $0.01 per "
+    "query via x402 (PAYMENT-SIGNATURE). Set BRS_API_KEY only for a legacy "
+    "key you already hold."
 )
 
 INSTALL_INSTRUCTIONS = (
@@ -109,7 +104,7 @@ INSTALL_INSTRUCTIONS = (
 )
 
 MCPB_API_KEY_DESCRIPTION = (
-    f"Your BRS Signals API key. Get one free at {SIGNUP_URL_MCPB}"
+    "Optional legacy BRS Signals API key. Free endpoints need no key."
 )
 
 CATEGORIES = ["finance", "cryptocurrency", "bitcoin", "trading", "market-data"]
