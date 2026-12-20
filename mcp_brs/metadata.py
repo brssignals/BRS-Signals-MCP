@@ -80,7 +80,7 @@ DESCRIPTION_LONG = (
     "can audit the silence, not just the readings. The directional posture is "
     "an observatory reading, not a trade signal: the public record shows no "
     "measurable edge. It is the instrument behind ORE·Signals, an ongoing "
-    "artwork by Ber. "
+    "artwork by Ore-Collective. "
     "Free tier, no card; pay-as-you-go at $0.01/query via x402 (USDC on "
     "Solana or Base)."
 )
@@ -88,7 +88,7 @@ DESCRIPTION_LONG = (
 DESCRIPTION_SHORT = (
     "Live Bitcoin market-structure readings for agents: three independent "
     "sensors read the market every 30s and reject almost everything — the "
-    "instrument behind ORE·Signals, an ongoing artwork by Ber. The public rejection funnel "
+    "instrument behind ORE·Signals, an ongoing artwork by Ore-Collective. The public rejection funnel "
     "lets your agent audit the silence. MCP + REST + x402. Free tier, no card."
 )
 

@@ -288,7 +288,7 @@ mcp = _TieredFastMCP(
     "the readings. The directional posture is an observatory reading, not a "
     "trade signal: it carries no measurable edge (an honest coin-toss record), "
     "so treat it as context, never advice. It is the instrument behind "
-    "ORE·Signals, an ongoing artwork by Ber. "
+    "ORE·Signals, an ongoing artwork by Ore-Collective. "
     "Start with brs_market_state (free) for regime, convergence, and health. "
     "Directional posture is payable per-call via x402: call brs_decision_context "
     "with no key, read error.payment from the PAYMENT_REQUIRED response, pay the "
